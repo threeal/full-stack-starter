@@ -6,6 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Paths in `web/` that the web frontend's build depends on.
+///
+/// Cargo reruns this script only when one of these changes, so a new file the
+/// build reads, such as another config file, must be added here or the
+/// embedded web frontend goes stale.
 const WEB_INPUTS: [&str; 8] = [
     "index.html",
     "package.json",
