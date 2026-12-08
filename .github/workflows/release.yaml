@@ -1,0 +1,51 @@
+name: Release
+on:
+  push:
+    tags: ["**"]
+jobs:
+  draft:
+    name: Draft
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Create draft release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes
+
+  build:
+    name: Build
+    needs: draft
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install toolchain
+        run: |
+          rustup install
+          rustup target add "$TARGET"
+
+      - name: Setup pnpm
+        uses: threeal/setup-pnpm-action@v2.1.0
+        with:
+          version-file: web/package.json
+
+      - name: Build
+        run: cargo build --release --locked --target "$TARGET"
+
+      - name: Archive binary
+        run: |
+          NAME=$(yq -p toml -oy '.package.name' Cargo.toml)
+          tar -czf "$NAME-$TARGET.tar.gz" -C "target/$TARGET/release" "$NAME"
+
+      - name: Upload binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" *.tar.gz --clobber
