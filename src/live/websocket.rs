@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::response::Response;
+use axum::http::{HeaderMap, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Response};
 
 use super::protocol::ServerMessage;
 use super::service::Service;
@@ -19,12 +20,41 @@ enum Event {
     Sync(ServerMessage),
 }
 
-/// Upgrades a request to a WebSocket connection that serves `service`.
+/// Upgrades a request to a WebSocket connection that serves `service`, or
+/// refuses it with 403 Forbidden if it comes from a page on another origin.
+///
+/// Browsers don't apply CORS to WebSocket connections, so without this check
+/// any website could connect from a user's browser, carrying that user's
+/// cookies.
 pub async fn upgrade<S: Service>(
     State(service): State<Arc<S>>,
+    headers: HeaderMap,
     request: WebSocketUpgrade,
 ) -> Response {
+    if !is_same_origin(&headers) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     request.on_upgrade(move |socket| serve(socket, Session::new(service)))
+}
+
+/// Returns whether a request with `headers` comes from a page on the server's
+/// own origin, judged by its `Origin` matching its `Host`.
+///
+/// A request without `Origin` comes from a client that isn't a browser, which
+/// can't carry a user's cookies without the user's knowledge, so it passes.
+fn is_same_origin(headers: &HeaderMap) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
+    };
+    let authority = origin
+        .to_str()
+        .ok()
+        .and_then(|origin| origin.parse::<Uri>().ok())
+        .and_then(|uri| uri.into_parts().authority);
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok());
+    matches!((authority, host), (Some(authority), Some(host)) if authority == host)
 }
 
 /// Carries `session`'s messages over `socket` until the client disconnects or
@@ -61,15 +91,61 @@ mod tests {
     use super::*;
     use crate::live::testing::{Client, Fake};
     use axum::Router;
+    use axum::http::HeaderValue;
     use axum::routing::get;
     use serde_json::json;
     use tokio_tungstenite::tungstenite;
 
-    async fn connect() -> Client {
-        let router = Router::new()
+    fn router() -> Router {
+        Router::new()
             .route("/", get(upgrade::<Fake>))
-            .with_state(Arc::new(Fake::default()));
-        Client::connect(router, "/").await
+            .with_state(Arc::new(Fake::default()))
+    }
+
+    async fn connect() -> Client {
+        Client::connect(router(), "/").await
+    }
+
+    fn headers(origin: &'static str, host: Option<&'static str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ORIGIN, HeaderValue::from_static(origin));
+        if let Some(host) = host {
+            headers.insert(header::HOST, HeaderValue::from_static(host));
+        }
+        headers
+    }
+
+    #[tokio::test]
+    async fn refuse_upgrade_from_other_origin() {
+        let error = Client::try_connect(router(), "/", Some("http://example.com"))
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(*error, tungstenite::Error::Http(ref response) if response.status() == 403)
+        );
+    }
+
+    #[test]
+    fn accept_same_origin() {
+        let headers = headers("http://Localhost:3000", Some("localhost:3000"));
+        assert!(is_same_origin(&headers));
+    }
+
+    #[test]
+    fn reject_other_origin() {
+        let headers = headers("https://example.com", Some("localhost:3000"));
+        assert!(!is_same_origin(&headers));
+    }
+
+    #[test]
+    fn reject_origin_without_host() {
+        assert!(!is_same_origin(&headers("http://localhost:3000", None)));
+    }
+
+    #[test]
+    fn reject_opaque_origin() {
+        assert!(!is_same_origin(&headers("null", Some("localhost:3000"))));
     }
 
     #[tokio::test]
