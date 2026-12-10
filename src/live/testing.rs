@@ -4,7 +4,8 @@ use axum::Router;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use tokio::net::{TcpListener, TcpStream};
-use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::{self, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 use super::{Error, Service, Synced, Updates};
@@ -51,12 +52,31 @@ pub struct Client {
 impl Client {
     /// Starts a server running `router` and connects to it at `path`.
     pub async fn connect(router: Router, path: &str) -> Self {
+        Self::try_connect(router, path, None).await.unwrap()
+    }
+
+    /// Starts a server running `router` and tries to connect to it at `path`,
+    /// sending `origin` as the `Origin` header if given, as a browser would.
+    pub async fn try_connect(
+        router: Router,
+        path: &str,
+        origin: Option<&str>,
+    ) -> Result<Self, Box<tungstenite::Error>> {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         tokio::spawn(axum::serve(listener, router).into_future());
-        let url = format!("ws://{address}{path}");
-        let (stream, _) = tokio_tungstenite::connect_async(url).await.unwrap();
-        Self { stream }
+        let mut request = format!("ws://{address}{path}")
+            .into_client_request()
+            .unwrap();
+        if let Some(origin) = origin {
+            request
+                .headers_mut()
+                .insert("origin", origin.parse().unwrap());
+        }
+        tokio_tungstenite::connect_async(request)
+            .await
+            .map(|(stream, _)| Self { stream })
+            .map_err(Box::new)
     }
 
     /// Sends `message` as JSON.
