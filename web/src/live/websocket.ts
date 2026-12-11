@@ -1,5 +1,10 @@
 import type { Connect } from "./client.ts";
-import { OUTDATED_CLOSE_CODE, type ServerMessage } from "./protocol.ts";
+import {
+  HEARTBEAT_TIMEOUT,
+  OUTDATED_CLOSE_CODE,
+  type ClientMessage,
+  type ServerMessage,
+} from "./protocol.ts";
 
 /** How long to wait before reconnecting, in milliseconds. */
 export interface Backoff {
@@ -23,6 +28,11 @@ export interface WebSocketOptions {
  * Connects to the server's WebSocket, carrying messages as JSON, and
  * reconnects whenever it closes.
  *
+ * It replies to the server's pings right away, and closes the connection
+ * itself once nothing has arrived for {@link HEARTBEAT_TIMEOUT}, judged by the
+ * time since the last message rather than by when a timer fires, since
+ * browsers throttle timers in background tabs.
+ *
  * Each connection sends the page's version, and if the server runs another
  * one, it closes the connection with {@link OUTDATED_CLOSE_CODE}, after which
  * `onOutdated` is called and no reconnect follows.
@@ -44,22 +54,50 @@ export function connectWebSocket(
     let wait = backoff.initial;
     let webSocket: WebSocket;
     const connect = () => {
-      webSocket = new WebSocket(`${url}?${query.toString()}`);
-      webSocket.addEventListener("open", () => {
-        wait = backoff.initial;
-        receiver.open();
-      });
-      webSocket.addEventListener("message", (event: MessageEvent<string>) => {
-        receiver.receive(JSON.parse(event.data) as ServerMessage);
-      });
-      webSocket.addEventListener("close", (event) => {
+      const socket = new WebSocket(`${url}?${query.toString()}`);
+      webSocket = socket;
+      let lastMessage = 0;
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      let ended = false;
+      const end = (code?: number) => {
+        if (ended) return;
+        ended = true;
+        clearTimeout(deadline);
         receiver.close();
-        if (event.code === OUTDATED_CLOSE_CODE) {
+        if (code === OUTDATED_CLOSE_CODE) {
           onOutdated();
           return;
         }
         setTimeout(connect, wait * (0.5 + Math.random() / 2));
         wait = Math.min(wait * 2, backoff.max);
+      };
+      const watch = () => {
+        const silence = Date.now() - lastMessage;
+        if (silence < HEARTBEAT_TIMEOUT) {
+          deadline = setTimeout(watch, HEARTBEAT_TIMEOUT - silence);
+          return;
+        }
+        socket.close();
+        end();
+      };
+      socket.addEventListener("open", () => {
+        wait = backoff.initial;
+        lastMessage = Date.now();
+        watch();
+        receiver.open();
+      });
+      socket.addEventListener("message", (event: MessageEvent<string>) => {
+        lastMessage = Date.now();
+        const message = JSON.parse(event.data) as ServerMessage;
+        if (message.type === "ping") {
+          const pong: ClientMessage = { type: "pong" };
+          socket.send(JSON.stringify(pong));
+        } else {
+          receiver.receive(message);
+        }
+      });
+      socket.addEventListener("close", (event) => {
+        end(event.code);
       });
     };
     connect();

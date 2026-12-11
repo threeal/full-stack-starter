@@ -6,6 +6,7 @@ export {
   type Transport,
 } from "./client.ts";
 export {
+  HEARTBEAT_TIMEOUT,
   OUTDATED_CLOSE_CODE,
   type ClientMessage,
   type ServerMessage,

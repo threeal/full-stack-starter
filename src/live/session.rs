@@ -62,6 +62,7 @@ impl Session {
             ClientMessage::Call { id, method, params } => self.call(id, &method, &params).await,
             ClientMessage::Subscribe { key } => self.subscribe(key),
             ClientMessage::Unsubscribe { key } => self.unsubscribe(&key),
+            ClientMessage::Pong => Vec::new(),
         }
     }
 
@@ -160,6 +161,12 @@ mod tests {
             version,
             value: json!(value),
         }
+    }
+
+    #[tokio::test]
+    async fn accept_pong_without_reply() {
+        let mut session = session();
+        assert_eq!(session.receive(ClientMessage::Pong).await, Vec::new());
     }
 
     #[tokio::test]

@@ -9,8 +9,9 @@ use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 
 use serde::Deserialize;
+use tokio::time::{Instant, interval_at, sleep};
 
-use super::protocol::{OUTDATED_CLOSE_CODE, ServerMessage};
+use super::protocol::{HEARTBEAT_TIMEOUT, OUTDATED_CLOSE_CODE, PING_INTERVAL, ServerMessage};
 use super::service::Service;
 use super::session::Session;
 
@@ -20,6 +21,10 @@ enum Event {
     Message(Option<Result<Message, axum::Error>>),
     /// A sync of a subscribed object's new value.
     Sync(ServerMessage),
+    /// The time to send the next ping.
+    Ping,
+    /// The end of the wait for a message from the client.
+    Timeout,
 }
 
 /// A service to serve over WebSocket connections, along with the version of
@@ -113,22 +118,32 @@ fn is_same_origin(headers: &HeaderMap) -> bool {
     matches!((authority, host), (Some(authority), Some(host)) if authority == host)
 }
 
-/// Carries `session`'s messages over `socket` until the client disconnects or
-/// sends a message that isn't valid.
+/// Carries `session`'s messages over `socket` until the client disconnects,
+/// sends a message that isn't valid, or sends nothing for
+/// [`HEARTBEAT_TIMEOUT`], while pinging it every [`PING_INTERVAL`].
 async fn serve(mut socket: WebSocket, mut session: Session) {
+    let mut ping = interval_at(Instant::now() + PING_INTERVAL, PING_INTERVAL);
+    let timeout = sleep(HEARTBEAT_TIMEOUT);
+    tokio::pin!(timeout);
     loop {
         let event = tokio::select! {
             message = socket.recv() => Event::Message(message),
             Some(sync) = session.next_sync() => Event::Sync(sync),
+            _ = ping.tick() => Event::Ping,
+            () = &mut timeout => Event::Timeout,
         };
+        if matches!(event, Event::Message(_)) {
+            timeout.as_mut().reset(Instant::now() + HEARTBEAT_TIMEOUT);
+        }
         let replies = match event {
             Event::Message(Some(Ok(Message::Text(text)))) => match serde_json::from_str(&text) {
                 Ok(message) => session.receive(message).await,
                 Err(_) => break,
             },
             Event::Message(Some(Ok(_))) => continue,
-            Event::Message(_) => break,
+            Event::Message(_) | Event::Timeout => break,
             Event::Sync(sync) => vec![sync],
+            Event::Ping => vec![ServerMessage::Ping],
         };
         for reply in &replies {
             socket.send(encode(reply)).await.ok();
@@ -263,6 +278,33 @@ mod tests {
             .send_raw(tungstenite::Message::Text("nope".into()))
             .await;
         assert!(client.is_closed().await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ping_periodically() {
+        let mut client = connect().await;
+        let start = Instant::now();
+        assert_eq!(client.receive().await, json!({"type": "ping"}));
+        assert_eq!(start.elapsed(), PING_INTERVAL);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn close_on_client_silence() {
+        let mut client = connect().await;
+        let start = Instant::now();
+        assert_eq!(client.receive().await, json!({"type": "ping"}));
+        assert_eq!(client.receive().await, json!({"type": "ping"}));
+        assert!(client.is_closed().await);
+        assert_eq!(start.elapsed(), HEARTBEAT_TIMEOUT);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stay_open_while_client_replies() {
+        let mut client = connect().await;
+        for _ in 0..3 {
+            assert_eq!(client.receive().await, json!({"type": "ping"}));
+            client.send(&json!({"type": "pong"})).await;
+        }
     }
 
     #[tokio::test]
