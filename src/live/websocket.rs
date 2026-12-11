@@ -3,12 +3,14 @@
 
 use std::sync::Arc;
 
-use axum::extract::State;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 
-use super::protocol::ServerMessage;
+use serde::Deserialize;
+
+use super::protocol::{OUTDATED_CLOSE_CODE, ServerMessage};
 use super::service::Service;
 use super::session::Session;
 
@@ -20,21 +22,75 @@ enum Event {
     Sync(ServerMessage),
 }
 
-/// Upgrades a request to a WebSocket connection that serves `service`, or
-/// refuses it with 403 Forbidden if it comes from a page on another origin.
+/// A service to serve over WebSocket connections, along with the version of
+/// the app it belongs to.
+pub struct Server<S> {
+    /// The service each connection's session serves.
+    service: Arc<S>,
+    /// The app's version, which a client has to match to be served.
+    version: &'static str,
+}
+
+impl<S> Server<S> {
+    /// Creates a server for `service`, belonging to the app at `version`.
+    #[must_use]
+    pub fn new(service: S, version: &'static str) -> Self {
+        Self {
+            service: Arc::new(service),
+            version,
+        }
+    }
+}
+
+impl<S> Clone for Server<S> {
+    fn clone(&self) -> Self {
+        Self {
+            service: Arc::clone(&self.service),
+            version: self.version,
+        }
+    }
+}
+
+/// The query parameters of a request to upgrade.
+#[derive(Deserialize)]
+pub struct UpgradeParams {
+    /// The version of the app that the client's page belongs to.
+    version: Option<String>,
+}
+
+/// Upgrades a request to a WebSocket connection that serves `server`'s
+/// service, or refuses it with 403 Forbidden if it comes from a page on
+/// another origin.
 ///
 /// Browsers don't apply CORS to WebSocket connections, so without this check
 /// any website could connect from a user's browser, carrying that user's
 /// cookies.
+///
+/// A client whose `version` differs from the server's, or that sends none,
+/// belongs to an outdated page, so its connection is closed right away with
+/// [`OUTDATED_CLOSE_CODE`] instead of being served.
 pub async fn upgrade<S: Service>(
-    State(service): State<Arc<S>>,
+    State(server): State<Server<S>>,
+    Query(params): Query<UpgradeParams>,
     headers: HeaderMap,
     request: WebSocketUpgrade,
 ) -> Response {
     if !is_same_origin(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    request.on_upgrade(move |socket| serve(socket, Session::new(service)))
+    if params.version.as_deref() != Some(server.version) {
+        return request.on_upgrade(close_outdated);
+    }
+    request.on_upgrade(move |socket| serve(socket, Session::new(server.service)))
+}
+
+/// Closes `socket` with [`OUTDATED_CLOSE_CODE`].
+async fn close_outdated(mut socket: WebSocket) {
+    let frame = CloseFrame {
+        code: OUTDATED_CLOSE_CODE,
+        reason: "outdated".into(),
+    };
+    socket.send(Message::Close(Some(frame))).await.ok();
 }
 
 /// Returns whether a request with `headers` comes from a page on the server's
@@ -95,15 +151,24 @@ mod tests {
     use axum::routing::get;
     use serde_json::json;
     use tokio_tungstenite::tungstenite;
+    use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
     fn router() -> Router {
         Router::new()
             .route("/", get(upgrade::<Fake>))
-            .with_state(Arc::new(Fake::default()))
+            .with_state(Server::new(Fake::default(), "1.0.0"))
     }
 
     async fn connect() -> Client {
-        Client::connect(router(), "/").await
+        Client::connect(router(), "/?version=1.0.0").await
+    }
+
+    async fn expect_outdated(path: &str) {
+        let message = Client::connect(router(), path).await.receive_raw().await;
+        let code = CloseCode::from(OUTDATED_CLOSE_CODE);
+        assert!(
+            matches!(message, Some(tungstenite::Message::Close(Some(frame))) if frame.code == code)
+        );
     }
 
     fn headers(origin: &'static str, host: Option<&'static str>) -> HeaderMap {
@@ -124,6 +189,16 @@ mod tests {
         assert!(
             matches!(*error, tungstenite::Error::Http(ref response) if response.status() == 403)
         );
+    }
+
+    #[tokio::test]
+    async fn close_connection_from_other_version() {
+        expect_outdated("/?version=0.9.0").await;
+    }
+
+    #[tokio::test]
+    async fn close_connection_without_version() {
+        expect_outdated("/").await;
     }
 
     #[test]

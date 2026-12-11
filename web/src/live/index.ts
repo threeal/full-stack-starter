@@ -5,6 +5,14 @@ export {
   type Receiver,
   type Transport,
 } from "./client.ts";
-export type { ClientMessage, ServerMessage } from "./protocol.ts";
+export {
+  OUTDATED_CLOSE_CODE,
+  type ClientMessage,
+  type ServerMessage,
+} from "./protocol.ts";
 export { ClientContext, useClient, useConnected, useSynced } from "./react.ts";
-export { connectWebSocket, type Backoff } from "./websocket.ts";
+export {
+  connectWebSocket,
+  type Backoff,
+  type WebSocketOptions,
+} from "./websocket.ts";

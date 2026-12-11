@@ -96,6 +96,11 @@ impl Client {
         serde_json::from_str(&message.into_text().unwrap()).unwrap()
     }
 
+    /// Receives the next message as is, or `None` once the connection is gone.
+    pub async fn receive_raw(&mut self) -> Option<Message> {
+        self.stream.next().await.map(Result::unwrap)
+    }
+
     /// Returns whether the server closes the connection instead of sending
     /// another message.
     pub async fn is_closed(&mut self) -> bool {

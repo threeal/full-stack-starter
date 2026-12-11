@@ -3,6 +3,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// The code the server closes a connection with when the client's version
+/// differs from its own, telling the client its page is outdated.
+pub const OUTDATED_CLOSE_CODE: u16 = 4000;
+
 /// A message that a client sends.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]

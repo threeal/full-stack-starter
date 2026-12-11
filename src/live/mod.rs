@@ -4,7 +4,8 @@
 //!
 //! This module is written as if it were a separate library. The app
 //! implements [`Service`] with its calls and synced objects, keeps their
-//! values in [`Synced`], and serves it with [`upgrade`]. The protocol logic
+//! values in [`Synced`], and serves it with [`upgrade`], given as a
+//! [`Server`] along with the app's version. The protocol logic
 //! for one client lives in a session that doesn't depend on the WebSocket, so
 //! it's tested without one.
 
@@ -18,4 +19,4 @@ mod websocket;
 
 pub use service::{Error, Service};
 pub use synced::{Synced, Updates};
-pub use websocket::upgrade;
+pub use websocket::{Server, upgrade};

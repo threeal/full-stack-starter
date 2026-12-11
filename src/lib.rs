@@ -4,8 +4,6 @@
 mod counter;
 mod live;
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Response};
@@ -34,7 +32,10 @@ pub fn router() -> Router {
     let api = Router::new()
         .route("/ws", get(live::upgrade::<Counter>))
         .fallback(|| async { StatusCode::NOT_FOUND })
-        .with_state(Arc::new(Counter::default()));
+        .with_state(live::Server::new(
+            Counter::default(),
+            env!("CARGO_PKG_VERSION"),
+        ));
     Router::new().nest("/api", api).fallback_service(get(serve))
 }
 
@@ -80,7 +81,8 @@ mod tests {
 
     #[tokio::test]
     async fn serve_counter_over_websocket() {
-        let mut client = Client::connect(router(), "/api/ws").await;
+        let path = concat!("/api/ws?version=", env!("CARGO_PKG_VERSION"));
+        let mut client = Client::connect(router(), path).await;
         client
             .send(&json!({"type": "subscribe", "key": "counter"}))
             .await;

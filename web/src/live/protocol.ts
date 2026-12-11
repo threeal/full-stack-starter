@@ -1,3 +1,9 @@
+/**
+ * The code the server closes a connection with when the client's version
+ * differs from its own, telling the client its page is outdated.
+ */
+export const OUTDATED_CLOSE_CODE = 4000;
+
 /** A message the client sends to the server. */
 export type ClientMessage =
   | { type: "call"; id: number; method: string; params: unknown }
