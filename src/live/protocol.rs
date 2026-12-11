@@ -1,7 +1,17 @@
 //! The messages that clients and the server exchange.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+/// How often the server sends a ping, which the client replies to with a pong,
+/// so that each side keeps hearing from the other.
+pub const PING_INTERVAL: Duration = Duration::from_secs(20);
+
+/// How long either side waits without any message from the other before
+/// treating the connection as dead and closing it.
+pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// The code the server closes a connection with when the client's version
 /// differs from its own, telling the client its page is outdated.
@@ -31,6 +41,8 @@ pub enum ClientMessage {
         /// The synced object's key.
         key: String,
     },
+    /// Replies to a ping, showing that the client is still there.
+    Pong,
 }
 
 /// A message that the server sends.
@@ -71,4 +83,6 @@ pub enum ServerMessage {
         /// A human-readable description of the error.
         message: String,
     },
+    /// Shows that the server is still there, asking the client for a pong.
+    Ping,
 }

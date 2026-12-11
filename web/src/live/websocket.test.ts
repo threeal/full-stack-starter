@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { OUTDATED_CLOSE_CODE } from "./protocol.ts";
+import { HEARTBEAT_TIMEOUT, OUTDATED_CLOSE_CODE } from "./protocol.ts";
 import { connectWebSocket, type Backoff } from "./websocket.ts";
 
 class FakeWebSocket extends EventTarget {
@@ -122,6 +122,42 @@ describe("connectWebSocket", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     connect(fakeReceiver(), { initial: 100, max: 300 });
     expectReconnectAfter(50);
+  });
+
+  test("replies to pings without delivering them", () => {
+    const receiver = fakeReceiver();
+    connect(receiver);
+    const webSocket = FakeWebSocket.last;
+    webSocket.open();
+    webSocket.receive({ type: "ping" });
+    expect(webSocket.sent).toEqual([{ type: "pong" }]);
+    expect(receiver.receive).not.toHaveBeenCalled();
+  });
+
+  test("closes and reconnects after hearing nothing for too long", () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const receiver = fakeReceiver();
+    connect(receiver, { initial: 100, max: 300 });
+    const webSocket = FakeWebSocket.last;
+    webSocket.open();
+    vi.advanceTimersByTime(HEARTBEAT_TIMEOUT - 1);
+    expect(receiver.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(receiver.close).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(100);
+    expect(FakeWebSocket.last).not.toBe(webSocket);
+  });
+
+  test("waits from the last message before closing", () => {
+    const receiver = fakeReceiver();
+    connect(receiver);
+    FakeWebSocket.last.open();
+    vi.advanceTimersByTime(30_000);
+    FakeWebSocket.last.receive({ type: "ping" });
+    vi.advanceTimersByTime(HEARTBEAT_TIMEOUT - 1);
+    expect(receiver.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(receiver.close).toHaveBeenCalledOnce();
   });
 
   test("stops reconnecting once outdated", () => {
