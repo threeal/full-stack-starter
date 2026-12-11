@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { connectWebSocket } from "./websocket.ts";
+import { OUTDATED_CLOSE_CODE } from "./protocol.ts";
+import { connectWebSocket, type Backoff } from "./websocket.ts";
 
 class FakeWebSocket extends EventTarget {
   static last: FakeWebSocket;
@@ -20,8 +21,8 @@ class FakeWebSocket extends EventTarget {
     this.dispatchEvent(new Event("open"));
   }
 
-  close(): void {
-    this.dispatchEvent(new Event("close"));
+  close(code = 1006): void {
+    this.dispatchEvent(new CloseEvent("close", { code }));
   }
 
   receive(message: unknown): void {
@@ -37,6 +38,22 @@ class FakeWebSocket extends EventTarget {
  */
 function fakeReceiver() {
   return { receive: vi.fn(), open: vi.fn(), close: vi.fn() };
+}
+
+/**
+ * Connects to `/api/ws` as a page at version 1.0.0.
+ * @param receiver - The receiver to connect.
+ * @param backoff - How long to wait before reconnecting, if not the default.
+ * @returns The transport, along with the mock called once outdated.
+ */
+function connect(receiver = fakeReceiver(), backoff?: Backoff) {
+  const onOutdated = vi.fn();
+  const transport = connectWebSocket("/api/ws", {
+    version: "1.0.0",
+    onOutdated,
+    backoff,
+  })(receiver);
+  return { transport, onOutdated };
 }
 
 /**
@@ -66,16 +83,16 @@ afterEach(() => {
 
 describe("connectWebSocket", () => {
   test("sends messages as JSON", () => {
-    const transport = connectWebSocket("/api/ws")(fakeReceiver());
+    const { transport } = connect();
     const webSocket = FakeWebSocket.last;
-    expect(webSocket.url).toBe("/api/ws");
+    expect(webSocket.url).toBe("/api/ws?version=1.0.0");
     transport.send({ type: "subscribe", key: "a" });
     expect(webSocket.sent).toEqual([{ type: "subscribe", key: "a" }]);
   });
 
   test("delivers messages parsed from JSON", () => {
     const receiver = fakeReceiver();
-    connectWebSocket("/api/ws")(receiver);
+    connect(receiver);
     const message = { type: "sync", key: "a", version: 0, value: 1 };
     FakeWebSocket.last.receive(message);
     expect(receiver.receive).toHaveBeenCalledWith(message);
@@ -83,7 +100,7 @@ describe("connectWebSocket", () => {
 
   test("tells when the connection opens and closes", () => {
     const receiver = fakeReceiver();
-    connectWebSocket("/api/ws")(receiver);
+    connect(receiver);
     FakeWebSocket.last.open();
     expect(receiver.open).toHaveBeenCalledOnce();
     FakeWebSocket.last.close();
@@ -92,7 +109,7 @@ describe("connectWebSocket", () => {
 
   test("reconnects with a doubling wait that resets once open", () => {
     vi.spyOn(Math, "random").mockReturnValue(1);
-    connectWebSocket("/api/ws", { initial: 100, max: 300 })(fakeReceiver());
+    connect(fakeReceiver(), { initial: 100, max: 300 });
     expectReconnectAfter(100);
     expectReconnectAfter(200);
     expectReconnectAfter(300);
@@ -103,7 +120,18 @@ describe("connectWebSocket", () => {
 
   test("waits at least half of the wait before reconnecting", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
-    connectWebSocket("/api/ws", { initial: 100, max: 300 })(fakeReceiver());
+    connect(fakeReceiver(), { initial: 100, max: 300 });
     expectReconnectAfter(50);
+  });
+
+  test("stops reconnecting once outdated", () => {
+    const receiver = fakeReceiver();
+    const { onOutdated } = connect(receiver);
+    const webSocket = FakeWebSocket.last;
+    webSocket.close(OUTDATED_CLOSE_CODE);
+    expect(receiver.close).toHaveBeenCalledOnce();
+    expect(onOutdated).toHaveBeenCalledOnce();
+    vi.runAllTimers();
+    expect(FakeWebSocket.last).toBe(webSocket);
   });
 });

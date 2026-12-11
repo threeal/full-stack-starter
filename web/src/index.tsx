@@ -6,7 +6,14 @@ import { router } from "./router.tsx";
 
 const root = document.getElementById("root");
 if (root) {
-  const client = new Client(connectWebSocket("/api/ws"));
+  const client = new Client(
+    connectWebSocket("/api/ws", {
+      version: import.meta.env.VITE_APP_VERSION,
+      onOutdated: () => {
+        window.location.reload();
+      },
+    }),
+  );
   createRoot(root).render(
     <StrictMode>
       <ClientContext value={client}>
