@@ -4,6 +4,8 @@
 mod counter;
 mod live;
 
+use std::path::Path;
+
 use axum::Router;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Response};
@@ -15,7 +17,8 @@ use crate::counter::Counter;
 /// The built web frontend, embedded from where the build script builds it.
 static WEB: Dir<'static> = include_dir!("$OUT_DIR/web");
 
-/// The web frontend's `index.html`, served for paths without a matching file.
+/// The web frontend's `index.html`, served for page paths without a matching
+/// file.
 const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/web/index.html"));
 
 /// Creates the router that serves the app's WebSocket and the embedded web
@@ -27,7 +30,8 @@ const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/web/index.html"))
 ///
 /// Requests for other paths without a matching file fall back to the web
 /// frontend's `index.html`, so its client-side router handles them, including
-/// unknown paths.
+/// unknown paths. Paths whose last segment has a file extension get 404
+/// instead, since they ask for a file, not a page.
 pub fn router() -> Router {
     let api = Router::new()
         .route("/ws", get(live::upgrade::<Counter>))
@@ -39,11 +43,15 @@ pub fn router() -> Router {
     Router::new().nest("/api", api).fallback_service(get(serve))
 }
 
-/// Serves the embedded file at the request's path, or `index.html` if there's
-/// none.
+/// Serves the embedded file at the request's path, or if there's none,
+/// `index.html` for a page path and 404 for a file path.
 async fn serve(uri: Uri) -> Response {
-    WEB.get_file(uri.path().trim_start_matches('/'))
-        .map_or_else(|| Html(INDEX).into_response(), file_response)
+    let path = uri.path().trim_start_matches('/');
+    match WEB.get_file(path) {
+        Some(file) => file_response(file),
+        None if Path::new(path).extension().is_some() => StatusCode::NOT_FOUND.into_response(),
+        None => Html(INDEX).into_response(),
+    }
 }
 
 /// Creates a response with `file`'s contents and the content type guessed
@@ -140,6 +148,14 @@ mod tests {
                 INDEX.to_vec()
             )
         );
+    }
+
+    #[tokio::test]
+    async fn respond_not_found_on_unknown_file() {
+        for path in ["/robots.txt", "/assets/index-old.js"] {
+            let (status, _, _) = send(&router(), Method::GET, path).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+        }
     }
 
     #[tokio::test]
