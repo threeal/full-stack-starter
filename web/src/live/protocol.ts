@@ -22,6 +22,6 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: "result"; id: number; value: unknown }
   | { type: "error"; id: number; code: string; message: string }
-  | { type: "sync"; key: string; version: number; value: unknown }
+  | { type: "sync"; key: string; value: unknown }
   | { type: "sync_error"; key: string; code: string; message: string }
   | { type: "ping" };

@@ -69,9 +69,7 @@ pub enum ServerMessage {
     Sync {
         /// The synced object's key.
         key: String,
-        /// The version of the value, increased on every change.
-        version: u64,
-        /// The value at this version.
+        /// The object's whole value.
         value: Value,
     },
     /// Rejects the subscription to the synced object at `key`.

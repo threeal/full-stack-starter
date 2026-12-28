@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { HEARTBEAT_TIMEOUT, OUTDATED_CLOSE_CODE } from "./protocol.ts";
-import { connectWebSocket, type Backoff } from "./websocket.ts";
+import { connectWebSocket } from "./websocket.ts";
 
 class FakeWebSocket extends EventTarget {
   static last: FakeWebSocket;
@@ -43,15 +43,13 @@ function fakeReceiver() {
 /**
  * Connects to `/api/ws` as a page at version 1.0.0.
  * @param receiver - The receiver to connect.
- * @param backoff - How long to wait before reconnecting, if not the default.
  * @returns The transport, along with the mock called once outdated.
  */
-function connect(receiver = fakeReceiver(), backoff?: Backoff) {
+function connect(receiver = fakeReceiver()) {
   const onOutdated = vi.fn();
   const transport = connectWebSocket("/api/ws", {
     version: "1.0.0",
     onOutdated,
-    backoff,
   })(receiver);
   return { transport, onOutdated };
 }
@@ -93,7 +91,7 @@ describe("connectWebSocket", () => {
   test("delivers messages parsed from JSON", () => {
     const receiver = fakeReceiver();
     connect(receiver);
-    const message = { type: "sync", key: "a", version: 0, value: 1 };
+    const message = { type: "sync", key: "a", value: 1 };
     FakeWebSocket.last.receive(message);
     expect(receiver.receive).toHaveBeenCalledWith(message);
   });
@@ -109,19 +107,22 @@ describe("connectWebSocket", () => {
 
   test("reconnects with a doubling wait that resets once open", () => {
     vi.spyOn(Math, "random").mockReturnValue(1);
-    connect(fakeReceiver(), { initial: 100, max: 300 });
-    expectReconnectAfter(100);
-    expectReconnectAfter(200);
-    expectReconnectAfter(300);
-    expectReconnectAfter(300);
+    connect();
+    expectReconnectAfter(500);
+    expectReconnectAfter(1000);
+    expectReconnectAfter(2000);
+    expectReconnectAfter(4000);
+    expectReconnectAfter(8000);
+    expectReconnectAfter(10_000);
+    expectReconnectAfter(10_000);
     FakeWebSocket.last.open();
-    expectReconnectAfter(100);
+    expectReconnectAfter(500);
   });
 
   test("waits at least half of the wait before reconnecting", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
-    connect(fakeReceiver(), { initial: 100, max: 300 });
-    expectReconnectAfter(50);
+    connect();
+    expectReconnectAfter(250);
   });
 
   test("replies to pings without delivering them", () => {
@@ -137,14 +138,14 @@ describe("connectWebSocket", () => {
   test("closes and reconnects after hearing nothing for too long", () => {
     vi.spyOn(Math, "random").mockReturnValue(1);
     const receiver = fakeReceiver();
-    connect(receiver, { initial: 100, max: 300 });
+    connect(receiver);
     const webSocket = FakeWebSocket.last;
     webSocket.open();
     vi.advanceTimersByTime(HEARTBEAT_TIMEOUT - 1);
     expect(receiver.close).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(receiver.close).toHaveBeenCalledOnce();
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(500);
     expect(FakeWebSocket.last).not.toBe(webSocket);
   });
 

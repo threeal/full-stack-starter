@@ -10,7 +10,7 @@ use tokio_stream::StreamMap;
 
 use super::protocol::{ClientMessage, ServerMessage};
 use super::service::{Error, Service};
-use super::synced::{Snapshot, Updates};
+use super::synced::Updates;
 
 /// The future of a call's result, boxed so a session can serve any
 /// [`Service`] through one [`DynService`].
@@ -69,8 +69,8 @@ impl Session {
     /// Waits for the next value of a subscribed object, returning the message
     /// that syncs it, or `None` right away if there are no subscriptions.
     pub async fn next_sync(&mut self) -> Option<ServerMessage> {
-        let (key, snapshot) = self.subscriptions.next().await?;
-        Some(sync(key, snapshot))
+        let (key, value) = self.subscriptions.next().await?;
+        Some(ServerMessage::Sync { key, value })
     }
 
     /// Calls `method` with `params`, returning the call's reply with `id`.
@@ -117,17 +117,8 @@ impl Session {
     /// without waiting for any.
     fn pending_syncs(&mut self) -> Vec<ServerMessage> {
         std::iter::from_fn(|| self.subscriptions.next().now_or_never().flatten())
-            .map(|(key, snapshot)| sync(key, snapshot))
+            .map(|(key, value)| ServerMessage::Sync { key, value })
             .collect()
-    }
-}
-
-/// Creates the message that syncs `snapshot` of the synced object at `key`.
-fn sync(key: String, snapshot: Snapshot) -> ServerMessage {
-    ServerMessage::Sync {
-        key,
-        version: snapshot.version,
-        value: snapshot.value,
     }
 }
 
@@ -155,10 +146,9 @@ mod tests {
         }
     }
 
-    fn value_sync(version: u64, value: u64) -> ServerMessage {
+    fn value_sync(value: u64) -> ServerMessage {
         ServerMessage::Sync {
             key: "value".to_owned(),
-            version,
             value: json!(value),
         }
     }
@@ -196,20 +186,20 @@ mod tests {
     async fn sync_current_value_on_subscribe() {
         let mut session = session();
         assert_eq!(session.receive(subscribe("value")).await, Vec::new());
-        assert_eq!(session.next_sync().await, Some(value_sync(0, 0)));
+        assert_eq!(session.next_sync().await, Some(value_sync(0)));
     }
 
     #[tokio::test]
     async fn sync_changes_before_call_result() {
         let mut session = session();
         session.receive(subscribe("value")).await;
-        assert_eq!(session.next_sync().await, Some(value_sync(0, 0)));
+        assert_eq!(session.next_sync().await, Some(value_sync(0)));
         let replies = session.receive(call(1, "increment")).await;
         let result = ServerMessage::Result {
             id: 1,
             value: json!([1]),
         };
-        assert_eq!(replies, vec![value_sync(1, 1), result]);
+        assert_eq!(replies, vec![value_sync(1), result]);
     }
 
     #[tokio::test]
@@ -228,7 +218,7 @@ mod tests {
     async fn stop_syncing_after_unsubscribe() {
         let mut session = session();
         session.receive(subscribe("value")).await;
-        assert_eq!(session.next_sync().await, Some(value_sync(0, 0)));
+        assert_eq!(session.next_sync().await, Some(value_sync(0)));
         let unsubscribe = ClientMessage::Unsubscribe {
             key: "value".to_owned(),
         };
