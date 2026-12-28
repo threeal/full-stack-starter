@@ -46,7 +46,7 @@ describe("useSynced", () => {
     );
     await expect.element(screen.getByText("value is undefined")).toBeVisible();
     expect(connection.sent).toEqual([{ type: "subscribe", key: "a" }]);
-    connection.receive({ type: "sync", key: "a", version: 0, value: 1 });
+    connection.receive({ type: "sync", key: "a", value: 1 });
     await expect.element(screen.getByText("value is 1")).toBeVisible();
     await screen.unmount();
     expect(connection.sent).toEqual([

@@ -36,7 +36,7 @@ describe("Client", { concurrent: true }, () => {
     const { connection, client } = connect();
     connection.receive({ type: "result", id: 0, value: 1 });
     connection.receive({ type: "error", id: 0, code: "c", message: "m" });
-    connection.receive({ type: "sync", key: "a", version: 0, value: 1 });
+    connection.receive({ type: "sync", key: "a", value: 1 });
     connection.receive({
       type: "sync_error",
       key: "a",
@@ -64,7 +64,7 @@ describe("Client", { concurrent: true }, () => {
     const listener = vi.fn();
     client.subscribe("a", listener);
     expect(client.value("a")).toBeUndefined();
-    connection.receive({ type: "sync", key: "a", version: 0, value: 1 });
+    connection.receive({ type: "sync", key: "a", value: 1 });
     expect(listener).toHaveBeenCalledOnce();
     expect(client.value("a")).toBe(1);
   });
@@ -136,7 +136,7 @@ describe("Client", { concurrent: true }, () => {
   test("resubscribes on reconnect, keeping the last value", ({ expect }) => {
     const { connection, client } = connect();
     client.subscribe("a", vi.fn());
-    connection.receive({ type: "sync", key: "a", version: 3, value: 1 });
+    connection.receive({ type: "sync", key: "a", value: 1 });
     connection.close();
     expect(client.value("a")).toBe(1);
     connection.open();
@@ -144,7 +144,7 @@ describe("Client", { concurrent: true }, () => {
       { type: "subscribe", key: "a" },
       { type: "subscribe", key: "a" },
     ]);
-    connection.receive({ type: "sync", key: "a", version: 0, value: 2 });
+    connection.receive({ type: "sync", key: "a", value: 2 });
     expect(client.value("a")).toBe(2);
   });
 });

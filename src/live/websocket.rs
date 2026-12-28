@@ -244,11 +244,11 @@ mod tests {
         client
             .send(&json!({"type": "subscribe", "key": "value"}))
             .await;
-        let sync = json!({"type": "sync", "key": "value", "version": 0, "value": 0});
+        let sync = json!({"type": "sync", "key": "value", "value": 0});
         assert_eq!(client.receive().await, sync);
         let call = json!({"type": "call", "id": 1, "method": "increment", "params": [1]});
         client.send(&call).await;
-        let sync = json!({"type": "sync", "key": "value", "version": 1, "value": 1});
+        let sync = json!({"type": "sync", "key": "value", "value": 1});
         assert_eq!(client.receive().await, sync);
         let result = json!({"type": "result", "id": 1, "value": [1]});
         assert_eq!(client.receive().await, result);

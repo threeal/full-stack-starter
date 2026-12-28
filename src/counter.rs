@@ -52,12 +52,10 @@ mod tests {
     async fn increment_synced_count() {
         let counter = Counter::default();
         let mut updates = counter.subscribe("counter").unwrap();
-        let snapshot = updates.next().await.unwrap();
-        assert_eq!((snapshot.version, snapshot.value), (0, json!(0)));
+        assert_eq!(updates.next().await, Some(json!(0)));
         let result = counter.call("counter.increment", &Value::Null).await;
         assert_eq!(result, Ok(Value::Null));
-        let snapshot = updates.next().await.unwrap();
-        assert_eq!((snapshot.version, snapshot.value), (1, json!(1)));
+        assert_eq!(updates.next().await, Some(json!(1)));
     }
 
     #[tokio::test]
