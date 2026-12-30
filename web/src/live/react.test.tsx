@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render, renderHook } from "vitest-browser-react";
 import { Client } from "./client.ts";
 import { ClientContext, useClient, useConnected, useSynced } from "./react.ts";
 import { FakeConnection } from "./testing.ts";
@@ -18,20 +18,6 @@ function SyncedValue() {
  */
 function Connected() {
   return <p>connected is {String(useConnected())}</p>;
-}
-
-/**
- * Renders the message of the error that {@link useClient} throws, if any.
- * @returns The error message as text.
- */
-function ClientError() {
-  let message = "none";
-  try {
-    useClient();
-  } catch (error) {
-    message = (error as Error).message;
-  }
-  return <p>error is {message}</p>;
 }
 
 describe("useSynced", () => {
@@ -73,8 +59,8 @@ describe("useConnected", () => {
 
 describe("useClient", () => {
   test("throws without a provided client", async () => {
-    const screen = await render(<ClientError />);
-    const message = "error is useClient must be used inside a ClientContext";
-    await expect.element(screen.getByText(message)).toBeVisible();
+    await expect(renderHook(() => useClient())).rejects.toThrow(
+      "useClient must be used inside a ClientContext",
+    );
   });
 });
