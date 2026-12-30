@@ -1,9 +1,11 @@
+import * as v from "valibot";
+
 import type { Connect } from "./client.ts";
 import {
   HEARTBEAT_TIMEOUT,
   OUTDATED_CLOSE_CODE,
+  ServerMessage,
   type ClientMessage,
-  type ServerMessage,
 } from "./protocol.ts";
 
 /**
@@ -84,7 +86,7 @@ export function connectWebSocket(url: string, options: WebSocketOptions): Connec
       });
       socket.addEventListener("message", (event: MessageEvent<string>) => {
         lastMessage = Date.now();
-        const message = JSON.parse(event.data) as ServerMessage;
+        const message = v.parse(ServerMessage, JSON.parse(event.data));
         if (message.type === "ping") {
           const pong: ClientMessage = { type: "pong" };
           socket.send(JSON.stringify(pong));

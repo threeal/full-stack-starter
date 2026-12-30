@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { describe, expect, test } from "vitest";
 import { render, renderHook } from "vitest-browser-react";
 
@@ -10,7 +11,7 @@ import { FakeConnection } from "./testing.ts";
  * @returns The value as text.
  */
 function SyncedValue() {
-  return <p>value is {String(useSynced("a"))}</p>;
+  return <p>value is {String(useSynced("a", v.number()))}</p>;
 }
 
 /**

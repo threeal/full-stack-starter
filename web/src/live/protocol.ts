@@ -1,3 +1,5 @@
+import * as v from "valibot";
+
 /**
  * The code the server closes a connection with when the client's version
  * differs from its own, telling the client its page is outdated.
@@ -19,9 +21,23 @@ export type ClientMessage =
   | { type: "pong" };
 
 /** A message the server sends to the client. */
-export type ServerMessage =
-  | { type: "result"; id: number; value: unknown }
-  | { type: "error"; id: number; code: string; message: string }
-  | { type: "sync"; key: string; value: unknown }
-  | { type: "sync_error"; key: string; code: string; message: string }
-  | { type: "ping" };
+export const ServerMessage = v.variant("type", [
+  v.object({ type: v.literal("result"), id: v.number(), value: v.unknown() }),
+  v.object({
+    type: v.literal("error"),
+    id: v.number(),
+    code: v.string(),
+    message: v.string(),
+  }),
+  v.object({ type: v.literal("sync"), key: v.string(), value: v.unknown() }),
+  v.object({
+    type: v.literal("sync_error"),
+    key: v.string(),
+    code: v.string(),
+    message: v.string(),
+  }),
+  v.object({ type: v.literal("ping") }),
+]);
+
+/** A message the server sends to the client. */
+export type ServerMessage = v.InferOutput<typeof ServerMessage>;
