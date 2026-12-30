@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import type { Receiver } from "./client.ts";
 import { HEARTBEAT_TIMEOUT, OUTDATED_CLOSE_CODE } from "./protocol.ts";
 import { connectWebSocket } from "./websocket.ts";
 
@@ -36,7 +37,11 @@ class FakeWebSocket extends EventTarget {
  * @returns The receiver, made of mock functions.
  */
 function fakeReceiver() {
-  return { receive: vi.fn(), open: vi.fn(), close: vi.fn() };
+  return {
+    receive: vi.fn<Receiver["receive"]>(),
+    open: vi.fn<Receiver["open"]>(),
+    close: vi.fn<Receiver["close"]>(),
+  };
 }
 
 /**
@@ -45,7 +50,7 @@ function fakeReceiver() {
  * @returns The transport, along with the mock called once outdated.
  */
 function connect(receiver = fakeReceiver()) {
-  const onOutdated = vi.fn();
+  const onOutdated = vi.fn<() => void>();
   const transport = connectWebSocket("/api/ws", {
     version: "1.0.0",
     onOutdated,

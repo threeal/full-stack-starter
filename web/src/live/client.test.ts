@@ -60,7 +60,7 @@ describe("Client", { concurrent: true }, () => {
 
   test("notifies listeners of a synced value", ({ expect }) => {
     const { connection, client } = connect();
-    const listener = vi.fn();
+    const listener = vi.fn<() => void>();
     client.subscribe("a", listener);
     expect(client.value("a")).toBeUndefined();
     connection.receive({ type: "sync", key: "a", value: 1 });
@@ -70,7 +70,7 @@ describe("Client", { concurrent: true }, () => {
 
   test("throws a rejected subscription's error from its value", ({ expect }) => {
     const { connection, client } = connect();
-    const listener = vi.fn();
+    const listener = vi.fn<() => void>();
     client.subscribe("a", listener);
     connection.receive({
       type: "sync_error",
@@ -99,7 +99,7 @@ describe("Client", { concurrent: true }, () => {
   test("tells whether it is connected", ({ expect }) => {
     const connection = new FakeConnection();
     const client = new Client(connection.connect);
-    const listener = vi.fn();
+    const listener = vi.fn<() => void>();
     const unsubscribe = client.subscribeConnection(listener);
     expect(client.connected).toBe(false);
     connection.open();
@@ -124,7 +124,7 @@ describe("Client", { concurrent: true }, () => {
   test("ignores a close while disconnected", ({ expect }) => {
     const connection = new FakeConnection();
     const client = new Client(connection.connect);
-    const listener = vi.fn();
+    const listener = vi.fn<() => void>();
     client.subscribeConnection(listener);
     connection.close();
     expect(listener).not.toHaveBeenCalled();
