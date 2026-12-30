@@ -1,4 +1,5 @@
 import { describe, test, vi } from "vitest";
+
 import { Client, LiveError } from "./client.ts";
 import { FakeConnection } from "./testing.ts";
 
@@ -17,9 +18,7 @@ describe("Client", { concurrent: true }, () => {
   test("resolves a call with its result", async ({ expect }) => {
     const { connection, client } = connect();
     const result = client.call("a", { b: 1 });
-    expect(connection.sent).toEqual([
-      { type: "call", id: 0, method: "a", params: { b: 1 } },
-    ]);
+    expect(connection.sent).toEqual([{ type: "call", id: 0, method: "a", params: { b: 1 } }]);
     connection.receive({ type: "result", id: 0, value: 42 });
     await expect(result).resolves.toBe(42);
   });
@@ -69,9 +68,7 @@ describe("Client", { concurrent: true }, () => {
     expect(client.value("a")).toBe(1);
   });
 
-  test("throws a rejected subscription's error from its value", ({
-    expect,
-  }) => {
+  test("throws a rejected subscription's error from its value", ({ expect }) => {
     const { connection, client } = connect();
     const listener = vi.fn();
     client.subscribe("a", listener);

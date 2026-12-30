@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import { HEARTBEAT_TIMEOUT, OUTDATED_CLOSE_CODE } from "./protocol.ts";
 import { connectWebSocket } from "./websocket.ts";
 
@@ -26,9 +27,7 @@ class FakeWebSocket extends EventTarget {
   }
 
   receive(message: unknown): void {
-    this.dispatchEvent(
-      new MessageEvent("message", { data: JSON.stringify(message) }),
-    );
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(message) }));
   }
 }
 

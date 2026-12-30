@@ -1,6 +1,4 @@
 !.gitattributes
-!.prettierignore
-!.prettierrc.json
 
 __screenshots__/
 dist/
