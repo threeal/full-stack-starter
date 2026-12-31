@@ -10,11 +10,10 @@ use std::process::Command;
 /// Cargo reruns this script only when one of these changes, so a new file the
 /// build reads, such as another config file, must be added here or the
 /// embedded web frontend goes stale.
-const WEB_INPUTS: [&str; 8] = [
+const WEB_INPUTS: [&str; 7] = [
     "index.html",
     "package.json",
     "pnpm-lock.yaml",
-    "pnpm-workspace.yaml",
     "public",
     "src",
     "tsconfig.json",
