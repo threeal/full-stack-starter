@@ -4,7 +4,7 @@ A minimal template for building a full-stack app in [Rust](https://www.rust-lang
 
 ## What You Get
 
-- **On every commit** — a pre-commit hook type-checks the Rust and TypeScript code, fixes what [Clippy](https://doc.rust-lang.org/clippy/), rustfmt, [ESLint](https://eslint.org/), [Prettier](https://prettier.io/), and [dprint](https://dprint.dev/) can fix in place, and stops the commit when something is left for you to fix.
+- **On every commit** — a pre-commit hook type-checks the Rust and TypeScript code, fixes what [Clippy](https://doc.rust-lang.org/clippy/), rustfmt, [ESLint](https://eslint.org/), [Oxfmt](https://oxc.rs/docs/guide/usage/formatter), and [dprint](https://dprint.dev/) can fix in place, and stops the commit when something is left for you to fix.
 - **On every pull request and push to `main`** — the Check workflow runs the same hook across all files, runs the Rust tests with 100% coverage required, and runs the web tests in a headless browser with 100% coverage required.
 - **On every tag you push** — the Release workflow checks that the tag matches the version in `Cargo.toml`, creates a draft GitHub release, then builds a statically linked binary for x86_64 Linux and attaches it to the draft.
 - **Every day** — [Dependabot](https://docs.github.com/en/code-security/dependabot) opens pull requests to update Cargo and npm dependencies, GitHub Actions, and the Rust toolchain.

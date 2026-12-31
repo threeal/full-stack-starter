@@ -127,8 +127,7 @@ export class Client {
    * listener is left.
    */
   subscribe(key: string, listener: () => void): () => void {
-    const subscription =
-      this.#subscriptions.get(key) ?? this.#addSubscription(key);
+    const subscription = this.#subscriptions.get(key) ?? this.#addSubscription(key);
     subscription.listeners.add(listener);
     return () => {
       subscription.listeners.delete(listener);
@@ -192,9 +191,7 @@ export class Client {
         this.#takeCall(message.id)?.resolve(message.value);
         break;
       case "error":
-        this.#takeCall(message.id)?.reject(
-          new LiveError(message.code, message.message),
-        );
+        this.#takeCall(message.id)?.reject(new LiveError(message.code, message.message));
         break;
       case "sync":
         this.#updateSubscription(message.key, { value: message.value });
@@ -213,10 +210,7 @@ export class Client {
     return call;
   }
 
-  #updateSubscription(
-    key: string,
-    update: Pick<Subscription, "value" | "error">,
-  ): void {
+  #updateSubscription(key: string, update: Pick<Subscription, "value" | "error">): void {
     const subscription = this.#subscriptions.get(key);
     if (subscription === undefined) return;
     Object.assign(subscription, update);

@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useSyncExternalStore } from "react";
+
 import type { Client } from "./client.ts";
 
 /** Provides the page's client to {@link useClient} and the hooks that use it. */
@@ -39,8 +40,5 @@ export function useSynced(key: string): unknown {
  */
 export function useConnected(): boolean {
   const client = useClient();
-  return useSyncExternalStore(
-    client.subscribeConnection,
-    () => client.connected,
-  );
+  return useSyncExternalStore(client.subscribeConnection, () => client.connected);
 }

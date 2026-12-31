@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
+
 import { Client, ClientContext, connectWebSocket } from "./live/index.ts";
 import { router } from "./router.tsx";
 

@@ -43,10 +43,7 @@ export interface WebSocketOptions {
  * @param options - How to connect.
  * @returns A function that connects a client to the WebSocket.
  */
-export function connectWebSocket(
-  url: string,
-  options: WebSocketOptions,
-): Connect {
+export function connectWebSocket(url: string, options: WebSocketOptions): Connect {
   const { onOutdated } = options;
   const query = new URLSearchParams({ version: options.version });
   return (receiver) => {

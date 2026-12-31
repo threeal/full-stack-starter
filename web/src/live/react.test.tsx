@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { render, renderHook } from "vitest-browser-react";
+
 import { Client } from "./client.ts";
 import { ClientContext, useClient, useConnected, useSynced } from "./react.ts";
 import { FakeConnection } from "./testing.ts";
