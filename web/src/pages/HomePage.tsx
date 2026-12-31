@@ -1,3 +1,5 @@
+import * as v from "valibot";
+
 import Button from "../components/Button.tsx";
 import Description from "../components/Description.tsx";
 import { useClient, useConnected, useSynced } from "../live/index.ts";
@@ -10,7 +12,7 @@ import { useClient, useConnected, useSynced } from "../live/index.ts";
 export default function HomePage() {
   const client = useClient();
   const connected = useConnected();
-  const count = useSynced("counter") as number | undefined;
+  const count = useSynced("counter", v.number());
   return (
     <>
       <Description>Click the button to increase the counter.</Description>
