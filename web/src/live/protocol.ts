@@ -1,15 +1,15 @@
 import * as v from "valibot";
 
 /**
- * The code the server closes a connection with when the client's version
- * differs from its own, telling the client its page is outdated.
+ * The code the server closes a connection with when the client's version differs from its own,
+ * telling the client its page is outdated.
  */
 export const OUTDATED_CLOSE_CODE = 4000;
 
 /**
- * How long either side waits without any message from the other before
- * treating the connection as dead and closing it, in milliseconds. The server
- * pings every 20 seconds, so a live connection never goes this long silent.
+ * How long either side waits without any message from the other before treating the connection as
+ * dead and closing it, in milliseconds. The server pings every 20 seconds, so a live connection
+ * never goes this long silent.
  */
 export const HEARTBEAT_TIMEOUT = 45_000;
 

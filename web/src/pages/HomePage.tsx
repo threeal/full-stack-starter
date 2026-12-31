@@ -5,8 +5,9 @@ import Description from "../components/Description.tsx";
 import { useClient, useConnected, useSynced } from "../live/index.ts";
 
 /**
- * Renders the home page, with a button that shows the server's synced count
- * and increments it when clicked while connected.
+ * Renders the home page, with a button that shows the server's synced count and increments it when
+ * clicked while connected.
+ *
  * @returns The home page content.
  */
 export default function HomePage() {

@@ -5,6 +5,7 @@ import { FakeConnection } from "./testing.ts";
 
 /**
  * Creates a client connected to an open fake connection.
+ *
  * @returns The fake connection and the client connected to it.
  */
 function connect() {
