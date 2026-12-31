@@ -8,6 +8,7 @@ export const ClientContext = createContext<Client | undefined>(undefined);
 
 /**
  * Returns the client provided by the nearest {@link ClientContext}.
+ *
  * @returns The provided client.
  * @throws If no client is provided.
  */
@@ -20,8 +21,9 @@ export function useClient(): Client {
 }
 
 /**
- * Returns the latest whole value of a synced object, subscribing to it while
- * the component is mounted.
+ * Returns the latest whole value of a synced object, subscribing to it while the component is
+ * mounted.
+ *
  * @param key - The synced object's key.
  * @param schema - The schema the value must match.
  * @returns The latest value, or `undefined` until the first one arrives.
@@ -41,8 +43,8 @@ export function useSynced<TSchema extends v.GenericSchema>(
 }
 
 /**
- * Returns whether the connection to the server is open, updating as it opens
- * and closes.
+ * Returns whether the connection to the server is open, updating as it opens and closes.
+ *
  * @returns Whether the connection is open.
  */
 export function useConnected(): boolean {

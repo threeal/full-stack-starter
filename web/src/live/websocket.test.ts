@@ -34,6 +34,7 @@ class FakeWebSocket extends EventTarget {
 
 /**
  * Creates a receiver that records what the connection tells it.
+ *
  * @returns The receiver, made of mock functions.
  */
 function fakeReceiver() {
@@ -46,6 +47,7 @@ function fakeReceiver() {
 
 /**
  * Connects to `/api/ws` as a page at version 1.0.0.
+ *
  * @param receiver - The receiver to connect.
  * @returns The transport, along with the mock called once outdated.
  */
@@ -59,8 +61,8 @@ function connect(receiver = fakeReceiver()) {
 }
 
 /**
- * Closes the current WebSocket and expects a new one exactly `wait`
- * milliseconds later.
+ * Closes the current WebSocket and expects a new one exactly `wait` milliseconds later.
+ *
  * @param wait - The expected wait before reconnecting.
  */
 function expectReconnectAfter(wait: number): void {

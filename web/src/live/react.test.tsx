@@ -8,6 +8,7 @@ import { FakeConnection } from "./testing.ts";
 
 /**
  * Renders the synced value at `a`.
+ *
  * @returns The value as text.
  */
 function SyncedValue() {
@@ -16,6 +17,7 @@ function SyncedValue() {
 
 /**
  * Renders whether the client is connected.
+ *
  * @returns Whether it is connected, as text.
  */
 function Connected() {

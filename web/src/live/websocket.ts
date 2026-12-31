@@ -8,10 +8,7 @@ import {
   type ClientMessage,
 } from "./protocol.ts";
 
-/**
- * How long to wait before the first reconnect, in milliseconds, doubled after
- * each failed attempt.
- */
+/** How long to wait before the first reconnect, in milliseconds, doubled after each failed attempt. */
 const INITIAL_WAIT = 500;
 
 /** The longest wait before a reconnect, in milliseconds. */
@@ -26,21 +23,20 @@ export interface WebSocketOptions {
 }
 
 /**
- * Connects to the server's WebSocket, carrying messages as JSON, and
- * reconnects whenever it closes.
+ * Connects to the server's WebSocket, carrying messages as JSON, and reconnects whenever it closes.
  *
- * It replies to the server's pings right away, and closes the connection
- * itself once nothing has arrived for {@link HEARTBEAT_TIMEOUT}, judged by the
- * time since the last message rather than by when a timer fires, since
- * browsers throttle timers in background tabs.
+ * It replies to the server's pings right away, and closes the connection itself once nothing has
+ * arrived for {@link HEARTBEAT_TIMEOUT}, judged by the time since the last message rather than by
+ * when a timer fires, since browsers throttle timers in background tabs.
  *
- * Each connection sends the page's version, and if the server runs another
- * one, it closes the connection with {@link OUTDATED_CLOSE_CODE}, after which
- * `onOutdated` is called and no reconnect follows.
+ * Each connection sends the page's version, and if the server runs another one, it closes the
+ * connection with {@link OUTDATED_CLOSE_CODE}, after which `onOutdated` is called and no reconnect
+ * follows.
  *
- * Each reconnect waits a random time between half and all of the current
- * wait, which doubles after each attempt from {@link INITIAL_WAIT} up to
- * {@link MAX_WAIT}, and starts over once a connection opens.
+ * Each reconnect waits a random time between half and all of the current wait, which doubles after
+ * each attempt from {@link INITIAL_WAIT} up to {@link MAX_WAIT}, and starts over once a connection
+ * opens.
+ *
  * @param url - The URL of the server's WebSocket, without a query.
  * @param options - How to connect.
  * @returns A function that connects a client to the WebSocket.

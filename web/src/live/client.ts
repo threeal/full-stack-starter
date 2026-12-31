@@ -49,13 +49,13 @@ interface Subscription {
 }
 
 /**
- * A client of the server's calls and synced objects, independent of how its
- * messages are transported.
+ * A client of the server's calls and synced objects, independent of how its messages are
+ * transported.
  *
- * Calls made while disconnected wait for the connection to open. Calls cut
- * off by a disconnect reject with the code `"disconnected"` instead of being
- * retried, since the server may already have run them. Subscriptions are
- * sent again on every reopen, keeping their last value in the meantime.
+ * Calls made while disconnected wait for the connection to open. Calls cut off by a disconnect
+ * reject with the code `"disconnected"` instead of being retried, since the server may already have
+ * run them. Subscriptions are sent again on every reopen, keeping their last value in the
+ * meantime.
  */
 export class Client {
   readonly #transport: Transport;
@@ -65,9 +65,7 @@ export class Client {
   #connected = false;
   #nextCallId = 0;
 
-  /**
-   * @param connect - Connects the client to the server.
-   */
+  /** @param connect - Connects the client to the server. */
   constructor(connect: Connect) {
     this.#transport = connect({
       receive: (message) => {
@@ -84,6 +82,7 @@ export class Client {
 
   /**
    * Whether the connection to the server is open.
+   *
    * @returns Whether the connection is open.
    */
   get connected(): boolean {
@@ -92,6 +91,7 @@ export class Client {
 
   /**
    * Listens to the connection opening and closing.
+   *
    * @param listener - Called whenever {@link Client.connected} changes.
    * @returns A function that removes the listener.
    */
@@ -104,11 +104,11 @@ export class Client {
 
   /**
    * Calls a method on the server, once the connection is open.
+   *
    * @param method - The name of the method.
    * @param params - The method's parameters.
-   * @returns A promise that resolves to the call's result, or rejects with
-   * the server's error, or with the code `"disconnected"` if the connection
-   * closed before the reply.
+   * @returns A promise that resolves to the call's result, or rejects with the server's error, or
+   *   with the code `"disconnected"` if the connection closed before the reply.
    */
   call(method: string, params?: unknown): Promise<unknown> {
     const id = this.#nextCallId++;
@@ -121,6 +121,7 @@ export class Client {
 
   /**
    * Subscribes to a synced object, sharing one subscription per key.
+   *
    * @param key - The synced object's key.
    * @param listener - Called whenever the object's value changes.
    * @returns A function that removes the listener, unsubscribing once no
@@ -140,6 +141,7 @@ export class Client {
 
   /**
    * Returns the latest whole value of a subscribed synced object.
+   *
    * @param key - The synced object's key.
    * @returns The latest value, or `undefined` if none has arrived yet.
    * @throws The server's error if it rejected the subscription.
