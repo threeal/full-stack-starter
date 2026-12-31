@@ -8,6 +8,7 @@ export default defineConfig({
   },
   rules: {
     "react/react-in-jsx-scope": "off",
+    "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectReconnectAfter"] }],
   },
   options: {
     denyWarnings: true,
