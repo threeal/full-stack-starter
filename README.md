@@ -36,8 +36,6 @@ A minimal template for building a full-stack app in [Rust](https://www.rust-lang
 
 ## Developing
 
-Run Cargo from the repository root and pnpm from `web/`.
-
 Build and run the app, then open <http://127.0.0.1:3000>:
 
 ```sh
