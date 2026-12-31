@@ -124,8 +124,7 @@ export class Client {
    *
    * @param key - The synced object's key.
    * @param listener - Called whenever the object's value changes.
-   * @returns A function that removes the listener, unsubscribing once no
-   * listener is left.
+   * @returns A function that removes the listener, unsubscribing once no listener is left.
    */
   subscribe(key: string, listener: () => void): () => void {
     const subscription = this.#subscriptions.get(key) ?? this.#addSubscription(key);
