@@ -195,10 +195,11 @@ export class Client {
         this.#takeCall(message.id)?.reject(new LiveError(message.code, message.message));
         break;
       case "sync":
-        this.#updateSubscription(message.key, { value: message.value });
+        this.#updateSubscription(message.key, { value: message.value, error: undefined });
         break;
       case "sync_error":
         this.#updateSubscription(message.key, {
+          value: undefined,
           error: new LiveError(message.code, message.message),
         });
         break;
@@ -211,7 +212,7 @@ export class Client {
     return call;
   }
 
-  #updateSubscription(key: string, update: Pick<Subscription, "value" | "error">): void {
+  #updateSubscription(key: string, update: { value: unknown; error: LiveError | undefined }): void {
     const subscription = this.#subscriptions.get(key);
     if (subscription === undefined) return;
     Object.assign(subscription, update);

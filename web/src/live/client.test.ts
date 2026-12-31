@@ -83,6 +83,19 @@ describe("Client", { concurrent: true }, () => {
     expect(() => client.value("a")).toThrow(LiveError);
   });
 
+  test("clears a rejected subscription's error once its value arrives", ({ expect }) => {
+    const { connection, client } = connect();
+    client.subscribe("a", vi.fn());
+    connection.receive({
+      type: "sync_error",
+      key: "a",
+      code: "c",
+      message: "m",
+    });
+    connection.receive({ type: "sync", key: "a", value: 1 });
+    expect(client.value("a")).toBe(1);
+  });
+
   test("sends calls and subscriptions once connected", ({ expect }) => {
     const connection = new FakeConnection();
     const client = new Client(connection.connect);
